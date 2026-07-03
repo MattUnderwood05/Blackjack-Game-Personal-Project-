@@ -5,7 +5,7 @@ import time
 # Program name: Blackjack
 # Last updated: 7/2/26
 #
-# 7/2/26 Update notes: 
+# 7/2/26 Update notes: Removed delay from GUI, added hit (semi functional) and stand (not yet functional) buttons, cleaned up button GUI
 #
 # 6/24/26 Update notes: Created basic GUI for functions added previously, need to adjust buttons so that hit button is to the right of play button
 #
@@ -91,6 +91,7 @@ def calculate_hand_counts():
 
     for card in user_hand:
         user_hand_count += POSSIBLE_CARDS[card]
+    
 
 # FUNCTION DESCRIPTION HERE
 def user_hit():
@@ -104,6 +105,9 @@ def user_hit():
 
     print_standings()
     busted = check_bust()
+
+    if (busted == 101):
+        end_game()
 
 def dealer_hit():
     global POSSIBLE_CARDS_KEY_LIST
@@ -152,15 +156,10 @@ def check_bust():
 
     calculate_hand_counts()
 
-    return False
-
-    
-
-
-
-# GUI functions
-
-# FUNCTION DESCRIPTION HERE
+    if (user_hand_count > 21):
+        return 101
+    elif (dealer_actual_hand_count > 21):
+        return 111
     
 
 # FUNCTION DESCRIPTION HERE
@@ -192,8 +191,10 @@ def start_blackjack():
     #game_label_text = "Game has begun!"
     #game_label.config(text=game_label_text)
 
- 
-    hit_btn.pack(side="bottom", ipadx= 40, ipady=10, pady=0) # Adds the hit button to the GUI
+    # Makes the hit and stand buttons visible to the user when they first begin the game
+    hit_btn.pack(side="left", ipadx= 40, ipady=10, pady=0) # Adds the hit button to the GUI
+    stand_btn.pack(side="left", ipadx= 30, ipady=10, pady=0) # Adds the stand button to the GUI
+
 
     generate_hands()
 
@@ -204,7 +205,22 @@ def start_blackjack():
 
 # FUNCTION DESCRIPTION HERE
 def end_game():
-    pass
+    global dealer_actual_hand_count
+    global user_hand_count
+    global game_label_text
+
+    # Updates the counts
+    calculate_hand_counts()
+
+    busted = check_bust()
+
+    if (busted == 101):
+        game_label_text += "\nYou busted! You lose."
+        
+    game_label.config(text=game_label_text)
+
+
+
 
 
 
@@ -248,12 +264,20 @@ game_label = tk.Text(root)
 game_label = tk.Label(root, text="", font=("Arial", 14))
 game_label.pack(pady=50) # padding for the label widget
 
+# Frame to keep all of the buttons together
+button_frame = tk.Frame(root)
+button_frame.pack(side=tk.BOTTOM, pady=10)
+
 # Play button widget
-play_btn = tk.Button(root, text="Play", font=("Arial", 14), command=start_blackjack) # Having lambda allows the button to run a function that has parameters
-play_btn.pack(side="bottom", ipadx= 40, ipady=10, pady=15)
+play_btn = tk.Button(button_frame, text="Play", font=("Arial", 14), command=start_blackjack) # Having lambda allows the button to run a function that has parameters
+play_btn.pack(side="left", ipadx= 40, ipady=10, pady=15)
 
 # Hit button widget
-hit_btn = tk.Button(root, text="Hit", font=("Arial", 14), command=user_hit) # Having lambda allows the button to run a function that has parameters
+hit_btn = tk.Button(button_frame, text="Hit", font=("Arial", 14), command=user_hit) # Having lambda allows the button to run a function that has parameters
+
+# Stand button widget
+stand_btn = tk.Button(button_frame, text="Stand", font=("Arial", 14), command=user_stand)
+
 
 # Run the application
 root.mainloop()
