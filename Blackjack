@@ -3,7 +3,9 @@ import tkinter as tk
 import time
 
 # Program name: Blackjack
-# Last updated: 7/4/26
+# Last updated: 7/7/26
+#
+# 7/7/26 Update notes: Added betting section, including bet amount entry field, total cash tracker, current bet tracker, and bet amount validation
 #
 # 7/4/26 Update notes: Completed functionality for hit button, added functionality for stand button, added next button
 #                      Next button allows the user to progress the deal (i.e. if the dealer needs to hit, the dealer will only hit when the user presses the next button,
@@ -36,6 +38,7 @@ Description:
         - Card suits
         - Realistic card distribution
         - Continuous playing, start with a set amount of money, play until you are done or your run out of money
+            - Variable for cash, betting system tied to play button, win/lose/draw mechanics for managing cash
         - Other casino games, roulette wheel, slots, poker
 
 
@@ -59,6 +62,10 @@ user_hand = []
 user_hand_count = 0
 
 game_label_text = ""
+
+user_cash = 100
+current_bet = 0
+
 
 user_stood = False
 game_over = False
@@ -311,7 +318,26 @@ def check_bust():
         dealer_visible_hand = dealer_actual_hand.copy()
         dealer_actual_hand[0] = "NULL"
         return 113
+
+# FUNCTION DESCRIPTION
+def validate_bet(text_after_change):
+    if (text_after_change == ""):
+        return True
+
+    return text_after_change.isdigit()
+
+
+# FUNCTION DESCRIPTION
+def start_application():
+    game_label.config(text="Goal: Have fun and make some money! You have been given $100 to start. \nEnter your bet and press play to begin!")
+
+    begin_btn.pack_forget() # Removes the begin button from the GUI
+    play_btn.pack(side="left", ipadx= 40, ipady=10, pady=15) # Makes the play button visible in the GUI
+
+    betting_amount_label.pack(side=tk.TOP, anchor=tk.W, padx=10) # Adds the betting instruction label to the GUI
+    betting_entry.pack(side=tk.TOP, pady=5, padx=10) # Adds the betting entry field to the GUI
     
+
 
 # FUNCTION DESCRIPTION HERE
 def start_blackjack():
@@ -327,6 +353,8 @@ def start_blackjack():
     global user_stood
     global game_over
     global game_began
+    global user_cash
+    global current_bet
 
     # Resets the game, then updates the game_label accordingly
     dealer_visible_hand = []
@@ -349,11 +377,41 @@ def start_blackjack():
     #game_label_text = "Game has begun!"
     #game_label.config(text=game_label_text)
 
+
+    # Changing the title label to track the user's total cash
+    title_label.config(text="Total Cash: $" + str(user_cash))
+
+    # Changing the description label to track the current bet for the hand
+
+    # Receives the bet for the hand and validates it
+    bet_valid = betting_entry.get()
+    entered_bet = 0
+    
+    # Bet validation
+    if (bet_valid): 
+        entered_bet = int(bet_valid) # Bet is a valid integer
+    else:
+        if(bet_valid == ""):
+            entered_bet = current_bet # Empty bet, defaults to the previous bet amount
+        else:
+            print("BET ERROR")
+            return "NULL"
+
+    if (0 <= entered_bet <= user_cash): # Runs when the entered bet is a positive integer amount that isn't over the user's total cash amount
+        current_bet = entered_bet
+        description_label.config(text="Current bet: $" + str(current_bet))
+    else: # Runs when the bet is negative or is higher than the user's total cash amount
+        current_bet = 0
+        description_label.config(text="Invalid bet. Enter a new bet and press Play again.")
+
+    betting_entry.delete(0, tk.END) # Clears the number from the betting entry field
+
     # Makes the hit and stand buttons visible to the user when they first begin the game
     hit_btn.pack(side="left", ipadx= 40, ipady=10, pady=0) # Adds the hit button to the GUI
     stand_btn.pack(side="left", ipadx= 30, ipady=10, pady=0) # Adds the stand button to the GUI
 
     next_btn.pack_forget() # Hides the next button from the GUI
+
 
     generate_hands()
 
@@ -363,8 +421,6 @@ def start_blackjack():
     if ((bust_status == 103) or (bust_status == 113)):
         end_game()
 
-
-# FUNCTION DESCRIPTION HERE
 
 # FUNCTION DESCRIPTION HERE
 def end_game():
@@ -422,7 +478,7 @@ title_label.pack(pady=0) # padding for the label widget
 
 # Description label widget
 description_label = tk.Text(root)
-description_label = tk.Label(root, text="Press the play button below to begin.", font=("Arial", 14))
+description_label = tk.Label(root, text="Press the button below to play.", font=("Arial", 14))
 description_label.pack(pady=0) # padding for the label widget
 
 # Game label widget
@@ -430,13 +486,36 @@ game_label = tk.Text(root)
 game_label = tk.Label(root, text="", font=("Arial", 14))
 game_label.pack(pady=30) # padding for the label widget
 
-# Frame to keep all of the buttons together
-button_frame = tk.Frame(root)
-button_frame.pack(side=tk.BOTTOM, pady=10)
+# Frame to keep the frames together
+frame_frame = tk.Frame(root)
+frame_frame.pack(side=tk.BOTTOM)
 
+# Frame to keep betting elements together
+betting_frame = tk.Frame(frame_frame)
+betting_frame.pack(side=tk.LEFT, pady=10)
+
+reg_validator = root.register(validate_bet)
+betting_entry = tk.Entry(betting_frame, validate="key", validatecommand=(reg_validator, "%P"))
+
+# Frame to keep all of the game buttons together
+button_frame = tk.Frame(frame_frame)
+button_frame.pack(side=tk.RIGHT, pady=10)
+
+
+
+# BETTING FRAME ELEMENTS
+# Begin button widget
+begin_btn = tk.Button(button_frame, text="Begin", font=("Arial", 14), command=start_application)
+begin_btn.pack(side="left", ipadx=40, ipady=10, pady=15)
+
+betting_amount_label = tk.Text(betting_frame)
+betting_amount_label = tk.Label(betting_frame, text="Enter bet amount here:", font=("Arial", 10))
+
+
+
+# BUTTON FRAME ELEMENTS
 # Play button widget
 play_btn = tk.Button(button_frame, text="Play", font=("Arial", 14), command=start_blackjack) # Having lambda allows the button to run a function that has parameters
-play_btn.pack(side="left", ipadx= 40, ipady=10, pady=15)
 
 # Hit button widget
 hit_btn = tk.Button(button_frame, text="Hit", font=("Arial", 14), command=user_hit) # Having lambda allows the button to run a function that has parameters
