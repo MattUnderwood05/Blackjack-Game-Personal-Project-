@@ -3,7 +3,9 @@ import tkinter as tk
 import time
 
 # Program name: Blackjack
-# Last updated: 7/7/26
+# Last updated: 7/9/26
+#
+# 7/9/26 Update notes: Card suits, realistic card distribution with deck of 52 cards
 #
 # 7/7/26 Update notes: Added betting section, including bet amount entry field, total cash tracker, current bet tracker, and bet amount validation
 #
@@ -33,12 +35,14 @@ Description:
         - Continuous playing, start with a set amount of money, play until you are done or your run out of money
         - Other casino games, roulette wheel, slots, poker
         - GUI instead of terminal based playing
-    
-    Future additions:
+        - Continuous playing, start with a set amount of money, play until you are done or your run out of money
         - Card suits
         - Realistic card distribution
-        - Continuous playing, start with a set amount of money, play until you are done or your run out of money
-            - Variable for cash, betting system tied to play button, win/lose/draw mechanics for managing cash
+        - Variable for cash, betting system tied to play button, win/lose/draw mechanics for managing cash
+    
+    Future additions:
+        - Frame that contains the decks of the user and the dealer (mainly so that red suits can actually be red)
+        - Full reset when user runs out of money
         - Other casino games, roulette wheel, slots, poker
 
 
@@ -48,60 +52,147 @@ Description:
 # Global variables
 #  
 # CONSTANTS
-POSSIBLE_CARDS = {"Ace (Low)": 1, "Ace (High)": 11, "Two": 2, "Three": 3, "Four": 4, "Five": 5, "Six": 6, "Seven": 7, "Eight": 8, "Nine": 9, "Ten": 10, "Jack": 10, "Queen": 10, "King": 10}
+POSSIBLE_CARDS = {"Ace": 11, "Two": 2, "Three": 3, "Four": 4, "Five": 5, "Six": 6, "Seven": 7, "Eight": 8, "Nine": 9, "Ten": 10, "Jack": 10, "Queen": 10, "King": 10}
 POSSIBLE_CARDS_KEY_LIST = list(POSSIBLE_CARDS.keys())
-POSSIBLE_SUITS = {"Hearts", "Diamonds", "Spades", "Clubs"}
+POSSIBLE_SUITS_LIST = ["Diamonds", "Hearts", "Clubs", "Spades"]
+
+# Deck of cards generation
+deck = []
+for card in POSSIBLE_CARDS_KEY_LIST:
+    for j in range(4):
+        deck.append(card)
+deck_suits = []
+# Corresponding suit for each card
+for i in range(13):
+    deck_suits.append("Diamonds")
+    deck_suits.append("Hearts")
+    deck_suits.append("Clubs")
+    deck_suits.append("Spades")
 
 # non_constants
 dealer_visible_hand = []
-dealer_actual_hand = []
+dealer_visible_hand_suits = []
+dealer_visible_hand_ace_indexes = []
 dealer_visible_hand_count = 0
+
+dealer_actual_hand = []
+dealer_actual_hand_suits = []
 dealer_actual_hand_count = 0
 
 user_hand = []
+user_hand_suits = []
+user_hand_ace_indexes = []
 user_hand_count = 0
+
+most_recent_card = ""
 
 game_label_text = ""
 
 user_cash = 100
 current_bet = 0
 
-
 user_stood = False
 game_over = False
 game_began = True
 
+def remake_deck():
+    global deck
+    global deck_suits
+    
+    deck = []
+    for card in POSSIBLE_CARDS_KEY_LIST:
+        for j in range(4):
+            deck.append(card)
+    deck_suits = []
+    # Corresponding suit for each card
+    for i in range(13):
+        deck_suits.append("Diamonds")
+        deck_suits.append("Hearts")
+        deck_suits.append("Clubs")
+        deck_suits.append("Spades")
+
+
 # FUNCTION DESCRIPTION HERE
-def draw_card():
+def determine_suit(index):
+    global POSSIBLE_CARDS
     global POSSIBLE_CARDS_KEY_LIST
-    global dealer_visible_hand
     global dealer_actual_hand
+    global dealer_actual_hand_suits
+    global dealer_visible_hand
+    global dealer_visible_hand_count
+    global user_hand
+    global user_hand_suits
+    global most_recent_card
+
+    if (deck_suits[index] == "Diamonds"):
+        return f"◆ {deck[index]} ◆"
+    elif (deck_suits[index] == "Hearts"):
+        return f"♥ {deck[index]} ♥"
+    elif (deck_suits[index] == "Clubs"):
+        return f"♣ {deck[index]} ♣"
+    else: # Clubs
+        return f"♠ {deck[index]} ♠"
+
+
+
+# FUNCTION DESCRIPTION HERE
+def draw_card(hand):
+    global POSSIBLE_CARDS
+    global POSSIBLE_CARDS_KEY_LIST
+    global dealer_actual_hand
+    global dealer_visible_hand
     global user_hand
 
-    current_random_card = random.choice(POSSIBLE_CARDS_KEY_LIST)
-    while (current_random_card == "Ace (Low)"): # Re-draws the card until it is a card other than Ace (Low)
-        current_random_card = random.choice(POSSIBLE_CARDS_KEY_LIST)
+    card_index = random.randrange(len(deck))
 
-    return current_random_card
+    if (hand == "dealer_actual"):
+        # First card
+        dealer_actual_hand.append(deck[card_index])
+        dealer_actual_hand_suits.append(determine_suit(card_index))
+
+        dealer_visible_hand.append(dealer_actual_hand[0])
+        dealer_visible_hand_suits.append(determine_suit(card_index))
+
+        # Removing the first card from the deck, then drawing a new one
+        del deck[card_index]
+        del deck_suits[card_index]
+        card_index = random.randrange(len(deck))
+
+        # Second card
+        dealer_actual_hand.append(deck[card_index])
+        dealer_actual_hand_suits.append(determine_suit(card_index))
+        dealer_visible_hand.append("?")
+        dealer_visible_hand_suits.append("?")   
+    elif (hand == "dealer_visible"):
+        dealer_visible_hand.append(deck[card_index])
+        dealer_visible_hand_suits.append(determine_suit(card_index))
+    else: # User hand
+        user_hand.append(deck[card_index])
+        user_hand_suits.append(determine_suit(card_index))
+    
+    # Deleting that card from the deck, along with its suit
+    del deck[card_index]
+    del deck_suits[card_index]
+
+
 
 # FUNCTION DESCRIPTION HERE
 def generate_hands():
     # All global variables used in the function, tells the function to use those variables
     global POSSIBLE_CARDS_KEY_LIST
     global dealer_visible_hand
+    global dealer_visible_hand_suits
     global dealer_actual_hand
+    global dealer_actual_hand_suits
     global user_hand
+    global user_hand_suits
 
     # Dealer has their real hand and the hand they are showing
-    dealer_actual_hand.append(draw_card())
-    dealer_visible_hand.append(dealer_actual_hand[0])
-    dealer_actual_hand.append(draw_card())
-    dealer_visible_hand.append("?")
+    draw_card("dealer_actual")
 
-    user_hand.append(draw_card())
-    user_hand.append(draw_card())
+    draw_card("user")
+    draw_card("user")
 
-    calculate_hand_counts()
 
 # FUNCTION DESCRIPTION HERE
 def calculate_hand_counts():
@@ -114,41 +205,48 @@ def calculate_hand_counts():
     global dealer_actual_hand_count
     global user_hand_count
 
-    # Resets the hand counts to be recalculated
-    dealer_visible_hand_count = 0
-    dealer_actual_hand_count = 0
-    user_hand_count = 0
 
-    for card in dealer_visible_hand:
-        if card in POSSIBLE_CARDS:
-            dealer_visible_hand_count += POSSIBLE_CARDS[card]
+    if (game_began):
+        # Resets the hand counts to be recalculated
+        dealer_visible_hand_count = 0
+        dealer_actual_hand_count = 0
+        user_hand_count = 0
 
-    if (dealer_actual_hand[0] != "NULL"): # Only runs when the dealer's actual hand has not yet been revealed (user has not stood)
-        for card in dealer_actual_hand:
-            dealer_actual_hand_count += POSSIBLE_CARDS[card]
-    else:
-        dealer_actual_hand_count = -1
+        for card in dealer_visible_hand:
+            if card in POSSIBLE_CARDS:
+                dealer_visible_hand_count += POSSIBLE_CARDS[card]
 
-    for card in user_hand:
-        user_hand_count += POSSIBLE_CARDS[card]
+        if (dealer_actual_hand[0] != "NULL"): # Only runs when the dealer's actual hand has not yet been revealed (user has not stood)
+            for card in dealer_actual_hand:
+                dealer_actual_hand_count += POSSIBLE_CARDS[card]
+        else:
+            dealer_actual_hand_count = -1
+
+        for card in user_hand:
+            user_hand_count += POSSIBLE_CARDS[card]
+    
+    
 
     
 # FUNCTION DESCRIPTION HERE
 def ace_found(hand):
     global POSSIBLE_CARDS
     global dealer_visible_hand
+    global dealer_visible_hand_ace_indexes
     global dealer_actual_hand
     global user_hand
+    global user_hand_ace_indexes
     
     index = 0
     if (hand == "user_hand"):
-        for card in user_hand:
-            if (card == "Ace (High)"):
+        for i in range(len(user_hand)):
+            if ((user_hand[i] == "Ace") and (i not in user_hand_ace_indexes)):
+                user_hand_ace_indexes.append(i)
                 return index
             index += 1
     else:
-        for card in dealer_visible_hand:
-            if (card == "Ace (High)"):
+        for i in range(len(dealer_visible_hand)):
+            if ((dealer_visible_hand[i] == "Ace") and (i not in dealer_visible_hand_ace_indexes)):
                 return index
             index += 1
     
@@ -166,15 +264,14 @@ def convert_ace(hand, index):
     global dealer_actual_hand_count
     global user_hand_count
 
-    calculate_hand_counts()
 
     if (hand == "user_hand"):
-        if (user_hand[index] == "Ace (High)"):
-            user_hand[index] = "Ace (Low)"
+        if (user_hand[index] == "Ace"):
+            user_hand_count -= 10 # Reduces the ace from a high ace to a low ace
     else:
-        if (dealer_visible_hand[index] == "Ace (High)"):
-            dealer_visible_hand[index] = "Ace (Low)"
-    
+        if (dealer_visible_hand[index] == "Ace"):
+            dealer_visible_hand_count -= 10 # Reduces the ace from a high ace to a low ace
+
     print_standings()
 
 
@@ -187,6 +284,7 @@ def user_hit():
     global dealer_visible_hand
     global dealer_actual_hand
     global user_hand
+    global user_hand_count
     global user_stood
     global game_began
 
@@ -195,7 +293,8 @@ def user_hit():
     if ((user_stood == True) or (game_over == True)): # Disables the hit button if the user has already stood, or the game is over
         return
 
-    user_hand.append(draw_card())
+    draw_card("user")
+    user_hand_count += POSSIBLE_CARDS[user_hand[-1]]
 
     print_standings()
     busted = check_bust()
@@ -218,8 +317,9 @@ def dealer_hit():
     if (game_over == True): # Disables the next button if the game is over
         return
 
-    dealer_visible_hand.append(draw_card()) # Gives the dealer a new card
-    calculate_hand_counts() # Calculates the new value of the dealer's hand count
+    draw_card("dealer_visible") # Gives the dealer a new card
+
+    dealer_visible_hand_count += POSSIBLE_CARDS[dealer_visible_hand[-1]] # Calculates the new value of the dealer's hand count
 
     print_standings()
     busted = check_bust()
@@ -231,7 +331,10 @@ def user_stand():
     # FUNCTION DESCRIPTION HERE
     global POSSIBLE_CARDS_KEY_LIST
     global dealer_visible_hand
+    global dealer_visible_hand_count
+    global dealer_visible_hand_suits
     global dealer_actual_hand
+    global dealer_actual_hand_suits
     global user_hand
     global user_stood
     global game_began
@@ -247,7 +350,11 @@ def user_stand():
 
     # Revealing dealer's full hand
     dealer_visible_hand = dealer_actual_hand.copy() # After this point, the only dealer hand that matters is the visible hand, which has copied the value of the actual hand
+    dealer_visible_hand_suits = dealer_actual_hand_suits.copy()
     dealer_actual_hand[0] = "NULL"
+
+    dealer_visible_hand_count += POSSIBLE_CARDS[dealer_actual_hand[-1]] # Adds the previously unknown card to the dealer's hand count
+
 
     print_standings()
     busted = check_bust()
@@ -268,10 +375,9 @@ def print_standings():
     global game_label_text
 
     game_label_text = "" # Resets the game_label's text so it can be overwritten
-    calculate_hand_counts()
 
 
-    game_label_text += "Dealer's hand is " + str(dealer_visible_hand) + ". Dealer is showing: " + str(dealer_visible_hand_count) + "\n"
+    game_label_text += "Dealer's hand is " + str(dealer_visible_hand_suits) + ". Dealer is showing: " + str(dealer_visible_hand_count) + "\n"
 
     # Uncomment this if you want to know the dealer's actual hand while you play
     #if (dealer_actual_hand[0] != "NULL"):
@@ -282,7 +388,7 @@ def print_standings():
     # comment this if you want to know the dealer's actual hand while you play
     game_label_text += "\n"
 
-    game_label_text += "Your hand is " + str(user_hand) + ". Hand count: " + str(user_hand_count)
+    game_label_text += "Your hand is " + str(user_hand_suits) + ". Hand count: " + str(user_hand_count)
     game_label.config(text=game_label_text)
     
     
@@ -295,7 +401,6 @@ def check_bust():
     global dealer_visible_hand
     global dealer_actual_hand
 
-    calculate_hand_counts()
 
     if (user_hand_count > 21):
         if (ace_found("user_hand") != -1): # Ace found in hand
@@ -343,10 +448,15 @@ def start_application():
 def start_blackjack():
     global dealer_visible_hand
     global dealer_visible_hand_count
+    global dealer_visible_hand_suits
+    global dealer_visible_hand_ace_indexes
     global dealer_actual_hand
     global dealer_actual_hand_count
+    global dealer_actual_hand_suits
     global user_hand
     global user_hand_count
+    global user_hand_suits
+    global user_hand_ace_indexes
     global game_label_text
     global game_label_text
     global current_time_delay
@@ -358,11 +468,17 @@ def start_blackjack():
 
     # Resets the game, then updates the game_label accordingly
     dealer_visible_hand = []
-    dealer_actual_hand = []
+    dealer_visible_hand_suits = []
+    dealer_visible_hand_ace_indexes = []
     dealer_visible_hand_count = 0
+
+    dealer_actual_hand = []
+    dealer_actual_hand_suits = []
     dealer_actual_hand_count = 0
 
     user_hand = []
+    user_hand_suits = []
+    user_hand_ace_indexes = []
     user_hand_count = 0
 
     game_label_text = ""
@@ -372,6 +488,7 @@ def start_blackjack():
     game_over = False
     game_began = True
 
+    remake_deck()
 
     # Letting the user know the game is beginning
     #game_label_text = "Game has begun!"
@@ -406,6 +523,10 @@ def start_blackjack():
 
     betting_entry.delete(0, tk.END) # Clears the number from the betting entry field
 
+    user_bet() # Putting the bet amount into the system
+    title_label.config(text="Total Cash: $" + str(user_cash))
+
+
     # Makes the hit and stand buttons visible to the user when they first begin the game
     hit_btn.pack(side="left", ipadx= 40, ipady=10, pady=0) # Adds the hit button to the GUI
     stand_btn.pack(side="left", ipadx= 30, ipady=10, pady=0) # Adds the stand button to the GUI
@@ -414,7 +535,7 @@ def start_blackjack():
 
 
     generate_hands()
-
+    calculate_hand_counts()
     print_standings()
 
     bust_status = check_bust() # Checks if the user or dealer has blackjack
@@ -424,7 +545,10 @@ def start_blackjack():
 
 # FUNCTION DESCRIPTION HERE
 def end_game():
+    global dealer_visible_hand
+    global dealer_visible_hand_suits
     global dealer_actual_hand_count
+    global user_hand_suits
     global user_hand_count
     global game_label_text
     global game_over
@@ -441,23 +565,47 @@ def end_game():
         game_label_text += "\n\nYou busted! You lose."
     elif (busted == 111): # Dealer busts
         game_label_text += "\n\nDealer busted! You win!"
+        user_win("regular")
     elif (busted == 112): # Dealer stands
         if (user_hand_count > dealer_visible_hand_count): # User has a winning hand
             game_label_text += "\n\nYou have " + str(user_hand_count) + " and the dealer has " + str(dealer_visible_hand_count) + ". You win!"
+            user_win("regular")
         elif (user_hand_count < dealer_visible_hand_count): # Dealer has a winning hand
             game_label_text += "\n\nThe dealer has " + str(dealer_visible_hand_count) + " and you have " + str(user_hand_count) + ". You lose."
         else: # User and dealer have an equal hand count, resulting in a draw
             game_label_text += "\n\nYou and the dealer both have " + str(user_hand_count) + ". Draw."
-    elif (busted == 103): # User has blackjack. If dealer, also has blackjack, user will win regardless
+    elif (busted == 103): # User has blackjack. If dealer also has blackjack, user will win regardless
         game_label_text += "\n\nYou have blackjack! You win!"
-    elif (busted == 113):
+        user_win("blackjack")
+    elif (busted == 113): # Dealer also has blackjack.
+        if(game_began):
+            dealer_visible_hand = dealer_actual_hand.copy() # After this point, the only dealer hand that matters is the visible hand, which has copied the value of the actual hand
+            dealer_visible_hand_suits = dealer_actual_hand_suits.copy()
+            print_standings()
         game_label_text += "\n\nDealer has blackjack! You lose."
 
-    # Add cases for when nobody busts
-    # Add case for when dealer and/or user getting blackjack
 
         
     game_label.config(text=game_label_text)
+    title_label.config(text="Total Cash: $" + str(user_cash))
+
+def user_win(win_type):
+    global user_cash
+    global current_bet
+
+    if (win_type == "blackjack"): # blackjack
+        user_cash += int(current_bet * 1.5) + current_bet
+    else: # regular
+        user_cash += (current_bet * 2)
+
+def user_bet():
+    global user_cash
+    global current_bet
+
+    user_cash -= current_bet
+
+
+
 
 
 
@@ -485,6 +633,7 @@ description_label.pack(pady=0) # padding for the label widget
 game_label = tk.Text(root)
 game_label = tk.Label(root, text="", font=("Arial", 14))
 game_label.pack(pady=30) # padding for the label widget
+
 
 # Frame to keep the frames together
 frame_frame = tk.Frame(root)
