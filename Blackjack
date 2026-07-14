@@ -3,7 +3,12 @@ import tkinter as tk
 import time
 
 # Program name: Blackjack
-# Last updated: 7/9/26
+# Last updated: 7/14/26
+#
+# 7/14/26 Update notes: Fixed errors with draws and dealer ace handling, game now restarts when the user runs out of money
+#                       Draw error: When a draw occurred between the user and dealer, the user would not be given back their bet
+#                       Dealer ace handling: The indexes of aces in the dealer's hand were not being tracked, leading to one ace acting like infinite aces
+#                                            (If the dealer's hand count was over 21 and they had an ace, 10 would be subtracted from their count for each drawn card)
 #
 # 7/9/26 Update notes: Card suits, realistic card distribution with deck of 52 cards
 #
@@ -39,10 +44,11 @@ Description:
         - Card suits
         - Realistic card distribution
         - Variable for cash, betting system tied to play button, win/lose/draw mechanics for managing cash
+        - Full reset when user runs out of money
+
     
     Future additions:
         - Frame that contains the decks of the user and the dealer (mainly so that red suits can actually be red)
-        - Full reset when user runs out of money
         - Other casino games, roulette wheel, slots, poker
 
 
@@ -84,8 +90,6 @@ user_hand_suits = []
 user_hand_ace_indexes = []
 user_hand_count = 0
 
-most_recent_card = ""
-
 game_label_text = ""
 
 user_cash = 100
@@ -122,7 +126,6 @@ def determine_suit(index):
     global dealer_visible_hand_count
     global user_hand
     global user_hand_suits
-    global most_recent_card
 
     if (deck_suits[index] == "Diamonds"):
         return f"◆ {deck[index]} ◆"
@@ -237,18 +240,17 @@ def ace_found(hand):
     global user_hand
     global user_hand_ace_indexes
     
-    index = 0
+  
     if (hand == "user_hand"):
         for i in range(len(user_hand)):
             if ((user_hand[i] == "Ace") and (i not in user_hand_ace_indexes)):
                 user_hand_ace_indexes.append(i)
-                return index
-            index += 1
+                return i
     else:
         for i in range(len(dealer_visible_hand)):
             if ((dealer_visible_hand[i] == "Ace") and (i not in dealer_visible_hand_ace_indexes)):
-                return index
-            index += 1
+                dealer_visible_hand_ace_indexes.append(i)
+                return i
     
     return -1 # No ace found in hand
 
@@ -403,14 +405,16 @@ def check_bust():
 
 
     if (user_hand_count > 21):
-        if (ace_found("user_hand") != -1): # Ace found in hand
-            convert_ace("user_hand", ace_found("user_hand"))
+        index_of_ace = ace_found("user_hand")
+        if (index_of_ace != -1): # Ace found in hand
+            convert_ace("user_hand", index_of_ace)
             return 100
         else:
             return 101
     elif ((dealer_actual_hand_count > 21) or (dealer_visible_hand_count > 21)):
-        if (ace_found("dealer_visible_hand") != -1): # Ace found in hand
-            convert_ace("dealer_visible_hand", ace_found("dealer_visible_hand"))
+        index_of_ace = ace_found("dealer_visible_hand")
+        if (index_of_ace != -1): # Ace found in hand
+            convert_ace("dealer_visible_hand", index_of_ace)
             return 110
         else:
             return 111
@@ -434,14 +438,29 @@ def validate_bet(text_after_change):
 
 # FUNCTION DESCRIPTION
 def start_application():
-    game_label.config(text="Goal: Have fun and make some money! You have been given $100 to start. \nEnter your bet and press play to begin!")
+    global user_cash
+    global current_bet
+
+    # Changes the title and description labels to the welcome messages
+    title_label.config(text="Welcome to Blackjack!")
+    description_label.config(text="Press the button below to play.")
 
     begin_btn.pack_forget() # Removes the begin button from the GUI
-    play_btn.pack(side="left", ipadx= 40, ipady=10, pady=15) # Makes the play button visible in the GUI
+    hit_btn.pack_forget() # If the game is being restarted, removes all other buttons from the GUI
+    stand_btn.pack_forget()
+    next_btn.pack_forget()
+
+    play_btn.pack(side="left", ipadx= 40, ipady=10) # Makes the play button visible in the GUI
 
     betting_amount_label.pack(side=tk.TOP, anchor=tk.W, padx=10) # Adds the betting instruction label to the GUI
     betting_entry.pack(side=tk.TOP, pady=5, padx=10) # Adds the betting entry field to the GUI
-    
+
+    game_label.config(text="Goal: Have fun and make some money! You have been given $100 to start. \nEnter your bet and press play to begin!")
+    user_cash = 100
+    current_bet = 0
+
+
+
 
 
 # FUNCTION DESCRIPTION HERE
@@ -465,6 +484,10 @@ def start_blackjack():
     global game_began
     global user_cash
     global current_bet
+
+    if ((user_cash == 0) and (game_over == True)):
+        start_application()
+        return
 
     # Resets the game, then updates the game_label accordingly
     dealer_visible_hand = []
@@ -520,6 +543,7 @@ def start_blackjack():
     else: # Runs when the bet is negative or is higher than the user's total cash amount
         current_bet = 0
         description_label.config(text="Invalid bet. Enter a new bet and press Play again.")
+        return
 
     betting_entry.delete(0, tk.END) # Clears the number from the betting entry field
 
@@ -552,6 +576,8 @@ def end_game():
     global user_hand_count
     global game_label_text
     global game_over
+    global user_cash
+    global current_bet
 
     game_over = True
 
@@ -573,6 +599,7 @@ def end_game():
         elif (user_hand_count < dealer_visible_hand_count): # Dealer has a winning hand
             game_label_text += "\n\nThe dealer has " + str(dealer_visible_hand_count) + " and you have " + str(user_hand_count) + ". You lose."
         else: # User and dealer have an equal hand count, resulting in a draw
+            user_cash += current_bet
             game_label_text += "\n\nYou and the dealer both have " + str(user_hand_count) + ". Draw."
     elif (busted == 103): # User has blackjack. If dealer also has blackjack, user will win regardless
         game_label_text += "\n\nYou have blackjack! You win!"
@@ -584,6 +611,8 @@ def end_game():
             print_standings()
         game_label_text += "\n\nDealer has blackjack! You lose."
 
+    if (user_cash == 0):
+        game_label_text += "\n\nSorry! You ran out of money. Click Play to replay Blackjack."
 
         
     game_label.config(text=game_label_text)
